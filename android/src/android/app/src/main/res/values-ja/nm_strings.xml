@@ -1149,6 +1149,11 @@
     <string name="nm_todos_delete">削除</string>
     <string name="nm_menu_todos">やること</string>
     <string name="nm_panic_saved">残しました。相手は次にアプリを開いたときに見られます。</string>
+    <string name="nm_ping_title">呼び出し</string>
+    <string name="nm_ping_body">だれかがあなたを呼んでいます。</string>
+    <string name="nm_ping_dismiss">聞こえた</string>
+    <string name="nm_ping_channel">呼び出し</string>
+    <string name="nm_ping_channel_sub">この家の外からの大きな呼び出し</string>
     <string name="nm_household_title">世帯</string>
     <string name="nm_household_check_in">無事を伝える</string>
     <string name="nm_household_empty">まだありません。</string>

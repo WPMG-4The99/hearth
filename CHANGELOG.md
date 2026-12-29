@@ -6,6 +6,14 @@ All notable changes to nanoMuse. The format follows [Keep a Changelog](https://k
 
 ### Apps
 
+- **An audible ping rings the signed-in phone, the iPhone, the desktop and the web console.** The relay stores the ping, pushes `ping_alert` on the hub, and sends any unacked ping again when a device reconnects. Dismissing the alert acknowledges it. The Android phone uses a high-priority channel with the alarm sound.
+
+### Cloud
+
+- **`POST /v1/ping` accepts `HEARTH_PING_TOKEN` and rings one household member.** A missing or wrong token is 401. An unset token is 503. The default target is the household admin. `GET /v1/pings` and `POST /v1/pings/{id}/ack` use the account key. The ping token cannot open admin routes.
+
+### Apps
+
 - **Sign-in is a code only.** The phone, the iPhone, the desktop, the web console and the demo sign-in no longer offer a password on the sign-in screen, the first-run pages, or the account page. The relay no longer accepts `POST /v1/auth/login` or `POST /v1/auth/password`. Old password columns stay in the database and are not read. The code box accepts four to six digits.
 
 - **Cap's phone shows Admin, and a staff phone shows Staff.** Admin sees every private list and job note in the household and can assign shared tasks. Staff sees her own list, her notes, and the shared board, and can mark a shared task done.

@@ -1149,6 +1149,11 @@
     <string name="nm_todos_delete">ลบ</string>
     <string name="nm_menu_todos">สิ่งที่ต้องทำ</string>
     <string name="nm_panic_saved">บันทึกแล้ว อีกคนจะเห็นเมื่อเปิดแอปครั้งถัดไป</string>
+    <string name="nm_ping_title">เรียก</string>
+    <string name="nm_ping_body">มีคนกำลังตามหาคุณ</string>
+    <string name="nm_ping_dismiss">ได้ยินแล้ว</string>
+    <string name="nm_ping_channel">เรียก</string>
+    <string name="nm_ping_channel_sub">เสียงเรียกดังจากนอกบ้านนี้</string>
     <string name="nm_household_title">บ้าน</string>
     <string name="nm_household_check_in">แจ้งว่าสบายดี</string>
     <string name="nm_household_empty">ยังไม่มีอะไร</string>

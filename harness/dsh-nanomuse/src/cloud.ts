@@ -716,6 +716,11 @@ export default class NanomuseCloud extends Service {
     this.hub.onDevices(() => this.broadcast())
     this.hub.onProfile(() => void this.pullProfile().catch((error: unknown) => this.ctx.logger.warn('nanomuse: profile pull failed: %s', message(error))))
     this.hub.onUnauthorized(() => void this.serialize(() => this.forget()).catch(() => undefined))
+    this.hub.onPingAlert((ping) => this.showPing(ping))
+    this.hub.onPingAck((id) => this.clearPing(id))
+    this.hub.onState(() => {
+      if (this.hub.connected) void this.pullPings().catch(() => undefined)
+    })
     this.hub.handle('info', async () => ({
       name: this.deviceName(),
       kind: 'computer',
@@ -3089,6 +3094,27 @@ export default class NanomuseCloud extends Service {
     this.broadcast()
   }
 
+  private pingIds = new Set<string>()
+
+  private showPing(ping: { id: string; title: string; message: string }): void {
+    if (!ping.id || this.pingIds.has(ping.id)) return
+    this.pingIds.add(ping.id)
+    this.notice('notify', 'Ping', ping.title || 'Ping', ping.message || 'Someone is trying to reach you.', ping.id)
+  }
+
+  private clearPing(id: string): void {
+    this.pingIds.delete(id)
+  }
+
+  private async pullPings(): Promise<void> {
+    const token = await this.token()
+    if (!token) return
+    const rows = await this.relay.unackedPings(token)
+    for (const row of rows.slice().reverse()) {
+      this.showPing({ id: String(row.id ?? ''), title: String(row.title ?? ''), message: String(row.message ?? '') })
+    }
+  }
+
   private notice(kind: Notice['kind'], from: string, title: string, text: string, action?: string): void {
     this.noticeSeq += 1
     this.notices = [
@@ -3618,6 +3644,16 @@ export default class NanomuseCloud extends Service {
       }
       if (req.method === 'POST' && route === '/notices/clear') {
         this.notices = []
+        this.broadcast()
+        return send(res, 204)
+      }
+      if (req.method === 'POST' && route === '/pings/ack') {
+        const body = await json(req)
+        const pingId = typeof body.id === 'string' ? body.id : ''
+        const token = await this.token()
+        if (token && pingId) await this.relay.ackPing(token, pingId).catch(() => undefined)
+        this.clearPing(pingId)
+        this.notices = this.notices.filter((n) => n.action !== pingId)
         this.broadcast()
         return send(res, 204)
       }

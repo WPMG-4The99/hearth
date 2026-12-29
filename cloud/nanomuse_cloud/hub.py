@@ -24,6 +24,8 @@ From the hub:
     {"type":"pong"}
     {"type":"sync","what":"conversations","cursor","from"}  another device pushed chats; pull (0.19)
     {"type":"working","cid","from","device_name","working","at"}  a turn started or ended there (0.20)
+    {"type":"ping_alert","id","title","message","priority","ts"}  an audible ping for this account
+    {"type":"ping_ack","id"}                                   that ping was acknowledged on another device
 
 `key` in hello is for browsers, which cannot set an Authorization header. A
 `web` device is a front door only: it can call, it cannot be called. Devices of
@@ -307,6 +309,37 @@ class Hub:
         frame = {"type": "sync", "what": "conversations", "cursor": int(cursor), "from": from_device}
         await asyncio.gather(*(c.send(frame) for c in conns))
 
+    def ping_frame(self, ping: dict) -> dict:
+        return {
+            "type": "ping_alert",
+            "id": ping["id"],
+            "title": ping.get("title") or "",
+            "message": ping.get("message") or "",
+            "priority": ping.get("priority") or "high",
+            "ts": int(ping.get("ts") or now()),
+        }
+
+    async def push_ping(self, account_id: str, ping: dict) -> bool:
+        """Send a stored ping to every connected device of the target account, web tabs included."""
+        conns = [c for c in self.online.get(account_id, {}).values() if not c.closed]
+        if not conns:
+            return False
+        frame = self.ping_frame(ping)
+        await asyncio.gather(*(c.send(frame) for c in conns))
+        return True
+
+    async def push_ping_ack(self, account_id: str, ping_id: str) -> None:
+        conns = [c for c in self.online.get(account_id, {}).values() if not c.closed]
+        if not conns:
+            return
+        frame = {"type": "ping_ack", "id": ping_id}
+        await asyncio.gather(*(c.send(frame) for c in conns))
+
+    async def deliver_pending_pings(self, conn: Connection) -> None:
+        """A device that just joined hears unacked pings, so a reconnect does not miss one."""
+        for ping in self.cloud.pending_pings(conn.account_id):
+            await conn.send(self.ping_frame(ping))
+
     async def notify_working(self, account_id: str, body: dict) -> None:
         """0.20: a device said it is working (or done) on a synced conversation; every *other*
         connected device of the account hears it and shows or clears the line under the
@@ -398,6 +431,7 @@ class Hub:
                 }
             )
             await self.broadcast_devices(conn.account_id)
+            await self.deliver_pending_pings(conn)
             while True:
                 try:
                     raw = await ws.receive_text()

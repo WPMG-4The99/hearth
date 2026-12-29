@@ -1154,6 +1154,11 @@
     <string name="nm_todos_delete">Supprimer</string>
     <string name="nm_menu_todos">Tâches</string>
     <string name="nm_panic_saved">Enregistré. L\'autre personne le verra à la prochaine ouverture de l\'application.</string>
+    <string name="nm_ping_title">Appel</string>
+    <string name="nm_ping_body">Quelqu'un essaie de vous joindre.</string>
+    <string name="nm_ping_dismiss">J'ai entendu</string>
+    <string name="nm_ping_channel">Appel</string>
+    <string name="nm_ping_channel_sub">Un appel fort venu de l'extérieur de cette maison</string>
     <string name="nm_household_title">Foyer</string>
     <string name="nm_household_check_in">Dire que je vais bien</string>
     <string name="nm_household_empty">Rien pour le moment.</string>

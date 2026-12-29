@@ -1149,6 +1149,11 @@
     <string name="nm_todos_delete">Padam</string>
     <string name="nm_menu_todos">Tugasan</string>
     <string name="nm_panic_saved">Disimpan. Orang lain nampaknya apabila membuka apl lagi.</string>
+    <string name="nm_ping_title">Panggilan</string>
+    <string name="nm_ping_body">Seseorang sedang mencari anda.</string>
+    <string name="nm_ping_dismiss">Saya dengar</string>
+    <string name="nm_ping_channel">Panggilan</string>
+    <string name="nm_ping_channel_sub">Panggilan kuat dari luar rumah ini</string>
     <string name="nm_household_title">Rumah</string>
     <string name="nm_household_check_in">Khabar baik</string>
     <string name="nm_household_empty">Belum ada apa-apa.</string>

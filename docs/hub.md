@@ -158,6 +158,8 @@ the key in `hello` instead).
 → hello    {device:{id,name,kind,os,version,actions[]}}     kind: phone | computer | web
 ← welcome  {device_id, devices:[…], server:{version,frame_limit,time}}
 ← devices  {devices:[{id,name,kind,os,version,actions[],online,last_seen,controllable,ip}]}
+← ping_alert {id, title, message, priority, ts}   an audible ping for this account
+← ping_ack   {id}                                 that ping was acknowledged on another device
 
 → call     {id, to, action, args}
 ← call     {id, from:{id,name,kind}, action, args}          (delivered to the target)
@@ -258,6 +260,10 @@ devices that turned *Also sync side chats* on. Nothing else is synchronised:
 keys, providers and settings stay where they were entered, and files and images
 stay on the device that made them. How the apps use it is in
 [every-device.md](every-device.md#the-same-conversations-everywhere).
+
+## An audible ping
+
+`POST /v1/ping` with `HEARTH_PING_TOKEN` stores a ping for one account and, if that account has a hub socket open, sends `ping_alert {id, title, message, priority, ts}` to every connected device of it, a browser tab included. The phone plays an alarm sound and shows a full-screen page with a dismiss control. The web console plays a tone and shows the same page. Acknowledging the ping is `POST /v1/pings/{id}/ack` with the account key; the other devices of that account then hear `ping_ack {id}` and stop. After `welcome`, the relay sends any ping that is still unacked, so a reconnect does not miss it. The ping token is not an account key. [cloud.md](cloud.md#audible-ping) has the HTTP calls.
 
 ## A household panic
 

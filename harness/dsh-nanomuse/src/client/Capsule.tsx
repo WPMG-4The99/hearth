@@ -138,14 +138,46 @@ function AskCard({ t, ask }: { t: Translate; ask: LiveAsk }): ReactNode {
     h('div', { className: 'nm-ask-sub' }, t('askHint')))
 }
 
+function pingBeep(): void {
+  try {
+    const ctx = new AudioContext()
+    const now = ctx.currentTime
+    for (let i = 0; i < 6; i++) {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'square'
+      osc.frequency.value = i % 2 ? 880 : 660
+      gain.gain.setValueAtTime(0.0001, now + i * 0.28)
+      gain.gain.exponentialRampToValueAtTime(0.3, now + i * 0.28 + 0.02)
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.28 + 0.22)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start(now + i * 0.28)
+      osc.stop(now + i * 0.28 + 0.24)
+    }
+  } catch {
+    /* the toast is still shown */
+  }
+}
+
 function Notices({ t, notices }: { t: Translate; notices: LiveNotice[] }): ReactNode {
   const [seen, setSeen] = useState(0)
   const latest = notices[notices.length - 1]
+  const ping = latest?.from === 'Ping'
+  useEffect(() => {
+    if (ping && latest && latest.id > seen) pingBeep()
+  }, [ping, latest, seen])
   if (!latest || latest.id <= seen) return null
   const text =
     latest.kind === 'call'
       ? t(callKey(latest.action), { from: latest.from, what: latest.text })
       : `${latest.from}${latest.title ? ` · ${latest.title}` : ''}: ${latest.text}`
+  if (ping) {
+    return h('div', { style: { pointerEvents: 'auto', background: '#8c1d18', color: '#fff', padding: '16px 18px', borderRadius: 16, minWidth: 280, textAlign: 'center' } },
+      h('div', { style: { fontSize: 18, fontWeight: 700 } }, latest.title || 'Ping'),
+      h('div', { style: { margin: '8px 0 12px' } }, latest.text),
+      h(Button, { variant: 'primary', size: 'sm', onClick: () => { setSeen(latest.id); void call('pings/ack', { id: latest.action || '' }).catch(() => undefined) } }, t('pingHear')))
+  }
   return h(Toast, {
     key: latest.id,
     text,

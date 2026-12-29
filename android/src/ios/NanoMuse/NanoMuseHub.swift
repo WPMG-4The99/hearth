@@ -323,6 +323,11 @@ final class NanoMuseHub: ObservableObject {
             devices = (frame["devices"] as? [[String: Any]] ?? []).compactMap(HubDevice.init)
             // C9: what the relay remembers of who is working on what (frames missed while away).
             NanoMusePresence.shared.refresh()
+            NanoMusePing.catchUp()
+        case "ping_alert":
+            NanoMusePing.show(frame)
+        case "ping_ack":
+            if let id = frame["id"] as? String { NanoMusePing.heardAck(id) }
         case "devices":
             devices = (frame["devices"] as? [[String: Any]] ?? []).compactMap(HubDevice.init)
         case "ping":

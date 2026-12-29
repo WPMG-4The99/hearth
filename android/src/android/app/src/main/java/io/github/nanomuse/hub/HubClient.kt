@@ -111,6 +111,10 @@ class HubClient(
     private val onSync: (JSONObject) -> Unit = {},
     /** a turn started or ended on another device: `{"type": "working", "cid", "from", "device_name", "working", "at"}` (contract C9) */
     private val onWorking: (JSONObject) -> Unit = {},
+    /** an audible ping for this account: `{"type": "ping_alert", "id", "title", "message", "priority", "ts"}` */
+    private val onPingAlert: (JSONObject) -> Unit = {},
+    /** that ping was acknowledged on another device: `{"type": "ping_ack", "id"}` */
+    private val onPingAck: (JSONObject) -> Unit = {},
 ) {
     private class Pending(val onEvent: ((JSONObject) -> Unit)?) {
         val done = CountDownLatch(1)
@@ -252,6 +256,8 @@ class HubClient(
             "profile" -> runCatching { onProfile(frame) }
             "sync" -> runCatching { onSync(frame) }
             "working" -> runCatching { onWorking(frame) }
+            "ping_alert" -> runCatching { onPingAlert(frame) }
+            "ping_ack" -> runCatching { onPingAck(frame) }
             "call" -> {
                 val call = IncomingCall(
                     id = frame.optString("id"),

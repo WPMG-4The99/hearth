@@ -244,6 +244,12 @@ html[data-theme="dark"] .banner { color: #ffd48a; }
 .dialog .acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
 .dialog .acts .btn { width: auto; padding: 10px 16px; }
 
+.ping { position: fixed; inset: 0; background: rgba(140, 29, 24, 0.92); display: grid; place-items: center; z-index: 80; padding: 24px; }
+.ping-card { width: min(420px, 100%); color: #fff; text-align: center; }
+.ping-title { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+.ping-body { margin: 16px 0 28px; font-size: 20px; line-height: 1.4; }
+.ping .btn { background: #fff; color: #8c1d18; }
+
 @media (max-width: 760px) {
   .main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .side { border-right: 0; border-bottom: 1px solid var(--hairline); max-height: 46vh; }

@@ -45,6 +45,7 @@
       bad_credentials: "这次登录被拒绝了。", locked: "试错太多次，请稍后再试。", account_disabled: "这个账号已被停用。",
       bad_request: "请求有误，请刷新页面再试。", too_large: "内容太大，服务器不接收。", no_session: "这个登录已经不存在了。", device_online: "这台设备现在在线，先在它上面退出登录。", sync_off: "这个账号关闭了对话同步。", invite_code: "暂时生成不了邀请码，请稍后再试。", not_found: "没有这个东西。" },
     email: "邮箱", hubPaused: "设备互联已暂停",
+    pingTitle: "呼叫", pingBody: "有人在找你。", pingDismiss: "听到了",
   } : {
     tagline: "Every device you own, a Muse of yours.",
     identifier: "Mainland China phone number or e-mail", smsRegion: "Text-message codes reach mainland-China numbers only. Use an e-mail address instead.", code: "Verification code", sendCode: "Send code", signIn: "Sign in", another: "Use another account",
@@ -79,6 +80,7 @@
       bad_credentials: "That sign-in was refused.", locked: "Too many attempts; try again in a few minutes.", account_disabled: "This account has been disabled.",
       bad_request: "The request was not understood; reload the page and try again.", too_large: "That is too large for the server to take.", no_session: "That sign-in no longer exists.", device_online: "That device is connected right now; sign out on it first.", sync_off: "Conversation sync is off for this account.", invite_code: "An invite code could not be made just now; try again shortly.", not_found: "There is no such thing." },
     email: "e-mail", hubPaused: "device hub paused",
+    pingTitle: "Ping", pingBody: "Someone is trying to reach you.", pingDismiss: "I heard it",
   };
 
   // ── state ───────────────────────────────────────────────────────
@@ -235,8 +237,10 @@
     };
     ws.onmessage = (ev) => {
       let f; try { f = JSON.parse(ev.data); } catch (_) { return; }
-      if (f.type === "welcome") { wsState = "on"; hubPaused = false; backoff = 1000; devices = f.devices || []; drawAll(); }
+      if (f.type === "welcome") { wsState = "on"; hubPaused = false; backoff = 1000; devices = f.devices || []; drawAll(); pullPings(); }
       else if (f.type === "devices") { devices = f.devices || []; drawSide(); drawHead(); }
+      else if (f.type === "ping_alert") { showPing(f); }
+      else if (f.type === "ping_ack") { hidePing(f.id); }
       else if (f.type === "error" && !f.id) {
         if (f.code === "bad_key") { signOut(true); }
         else console.warn("hub:", f.code, f.message);
@@ -256,6 +260,62 @@
       setTimeout(connect, backoff); backoff = Math.min(backoff * 2, 30000);
     };
     ws.onerror = () => { /* onclose follows */ };
+  }
+  const pingSeen = new Set();
+  let pingAudio = null;
+  function beep() {
+    try {
+      const ctx = pingAudio || new (window.AudioContext || window.webkitAudioContext)();
+      pingAudio = ctx;
+      const now = ctx.currentTime;
+      for (let i = 0; i < 6; i++) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "square";
+        osc.frequency.value = i % 2 ? 880 : 660;
+        gain.gain.setValueAtTime(0.0001, now + i * 0.28);
+        gain.gain.exponentialRampToValueAtTime(0.35, now + i * 0.28 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.28 + 0.22);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(now + i * 0.28); osc.stop(now + i * 0.28 + 0.24);
+      }
+    } catch (_) { /* the overlay is still shown */ }
+  }
+  function hidePing(id) {
+    pingSeen.delete(id);
+    const el = document.getElementById("nm-ping");
+    if (el && (!id || el.dataset.id === id)) el.remove();
+  }
+  function showPing(ping) {
+    const id = ping.id || "";
+    if (!id || pingSeen.has(id)) return;
+    pingSeen.add(id);
+    hidePing();
+    pingSeen.add(id);
+    beep();
+    try {
+      if (window.Notification && Notification.permission === "granted") {
+        new Notification(ping.title || T.pingTitle, { body: ping.message || T.pingBody, tag: id, requireInteraction: true });
+      } else if (window.Notification && Notification.permission === "default") {
+        Notification.requestPermission();
+      }
+    } catch (_) { /* the overlay is still shown */ }
+    const box = h("div", { id: "nm-ping", class: "ping", "data-id": id, role: "alertdialog", "aria-live": "assertive" },
+      h("div", { class: "ping-card" },
+        h("div", { class: "ping-title" }, ping.title || T.pingTitle),
+        h("div", { class: "ping-body" }, ping.message || T.pingBody),
+        h("button", { class: "btn", onclick: async () => {
+          try { await api("POST", `/v1/pings/${encodeURIComponent(id)}/ack`, {}, key); } catch (_) { /* hide anyway */ }
+          hidePing(id);
+        } }, T.pingDismiss)));
+    document.body.appendChild(box);
+  }
+  async function pullPings() {
+    if (!key) return;
+    try {
+      const rows = (await api("GET", "/v1/pings?unacked=true", null, key)).pings || [];
+      rows.slice().reverse().forEach(showPing);
+    } catch (_) { /* an older relay has no pings */ }
   }
   function call(to, action, args, onEvent) {
     return new Promise((resolve, reject) => {

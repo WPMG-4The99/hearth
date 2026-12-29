@@ -1161,6 +1161,11 @@
     <string name="nm_todos_delete">Удалить</string>
     <string name="nm_menu_todos">Дела</string>
     <string name="nm_panic_saved">Сохранено. Другой человек увидит это, когда снова откроет приложение.</string>
+    <string name="nm_ping_title">Вызов</string>
+    <string name="nm_ping_body">Кто-то пытается до вас достучаться.</string>
+    <string name="nm_ping_dismiss">Слышу</string>
+    <string name="nm_ping_channel">Вызов</string>
+    <string name="nm_ping_channel_sub">Громкий вызов извне этого дома</string>
     <string name="nm_household_title">Дом</string>
     <string name="nm_household_check_in">Я на связи</string>
     <string name="nm_household_empty">Пока пусто.</string>

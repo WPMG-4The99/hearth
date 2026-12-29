@@ -41,6 +41,13 @@ from .nudges import BadNudges
 from .nudges import defaults as nudges_defaults
 from .nudges import merge as nudges_merge
 from .nudges import validate as nudges_validate
+from .pings import HOUR_LIMIT as PING_HOUR_LIMIT
+from .pings import MESSAGE_MAX as PING_MESSAGE_MAX
+from .pings import PRIORITIES as PING_PRIORITIES
+from .pings import TARGET_MAX as PING_TARGET_MAX
+from .pings import TITLE_MAX as PING_TITLE_MAX
+from .pings import clip as ping_clip
+from .pings import token_matches as ping_token_matches
 from .providers import exhausted_key_line, guidance
 from .providers import provider as catalogue_provider
 from .senders import CodeSender, LogSender, SendError, make_sender
@@ -386,6 +393,8 @@ class Cloud:
                 sum(len(g) for g in linked),
                 len(linked),
             )
+        if settings.hearth_ping_token:
+            log.info("audible ping is on: POST /v1/ping accepts HEARTH_PING_TOKEN")
         if settings.signup_open:
             log.info(
                 "sign-up is open: %d member(s) without a limit, everyone else ¥%.2f in all (+¥%.2f an invite, to both sides); "
@@ -920,6 +929,112 @@ class Cloud:
         if assignee not in visible:
             raise CloudError(400, "bad_assignee", "Assign a person in this household")
         return assignee
+
+    def require_ping_token(self, given: str) -> None:
+        """POST /v1/ping: missing or wrong token is 401; an unset token is 503."""
+        expected = self.s.hearth_ping_token
+        if not expected:
+            raise CloudError(503, "ping_disabled", "Ping is not enabled on this relay")
+        if not ping_token_matches(given, expected):
+            raise CloudError(401, "bad_token", "ping token required")
+
+    def resolve_ping_target(self, target: str = "") -> str:
+        """Account id for a ping. Empty target is the household admin."""
+        asked = ping_clip(target, PING_TARGET_MAX)
+        if not asked or asked.lower() in ("admin", "cap"):
+            account_id = self._default_ping_admin()
+            if not account_id:
+                raise CloudError(404, "no_target", "No household admin account is signed up yet")
+            return account_id
+        account_id = self._account_for_ping_target(asked)
+        if not account_id or not self._may_receive_ping(account_id):
+            raise CloudError(404, "no_target", "That person cannot receive a ping")
+        return account_id
+
+    def record_ping(self, message: str, title: str = "", priority: str = "high", target: str = "") -> dict:
+        note = ping_clip(message, PING_MESSAGE_MAX)
+        if not note:
+            raise CloudError(400, "bad_request", "message is required")
+        level = (priority or "high").strip().lower() or "high"
+        if level not in PING_PRIORITIES:
+            raise CloudError(400, "bad_priority", "priority is normal, high or urgent")
+        if self.db.count_pings_since(now() - 3600) >= PING_HOUR_LIMIT:
+            raise CloudError(429, "too_many", "Too many pings; wait a while")
+        account_id = self.resolve_ping_target(target)
+        heading = ping_clip(title, PING_TITLE_MAX)
+        ts = now()
+        ping_id = self.db.insert_ping(account_id, heading, note, level, ts)
+        self.db.add_event(account_id, "ping.received", level)
+        return self._ping_view(self.db.ping(ping_id))
+
+    def list_pings(self, account_id: str, limit: int = 50, unacked_only: bool = False) -> list[dict]:
+        return [self._ping_view(row) for row in self.db.pings_for(account_id, limit, unacked_only)]
+
+    def ack_ping(self, account_id: str, ping_id: str) -> dict:
+        row = self.db.ack_ping(ping_id, account_id)
+        if row is None:
+            raise CloudError(404, "no_ping", "That ping is not on this account")
+        return self._ping_view(row)
+
+    def pending_pings(self, account_id: str) -> list[dict]:
+        return [self._ping_view(row) for row in self.db.unacked_pings(account_id)]
+
+    def _ping_view(self, row) -> dict:
+        acked_at = row["acked_at"]
+        return {
+            "id": row["id"],
+            "ts": int(row["ts"]),
+            "title": row["title"] or "",
+            "message": row["message"] or "",
+            "priority": row["priority"] or "high",
+            "acked": acked_at is not None,
+            "acked_at": int(acked_at) if acked_at is not None else None,
+        }
+
+    def _default_ping_admin(self) -> str:
+        for ident in admin_identifiers(self.s.household_admins):
+            for digest in ident.hashes(self.s.hmac_key):
+                account = self.db.account_by_hash(digest)
+                if account is not None and not account["disabled"]:
+                    return account["id"]
+        return ""
+
+    def _account_for_ping_target(self, target: str) -> str:
+        row = self.db.account(target)
+        if row is not None and not row["disabled"]:
+            return row["id"]
+        try:
+            ident = parse(target)
+        except BadIdentifier:
+            ident = None
+        if ident is not None:
+            for digest in ident.hashes(self.s.hmac_key):
+                account = self.db.account_by_hash(digest)
+                if account is not None and not account["disabled"]:
+                    return account["id"]
+        wanted = target.lower()
+        for group in household_groups(self.s.households):
+            for member in group:
+                if member.value.split("@", 1)[0].lower() == wanted or member.value.lower() == wanted:
+                    for digest in member.hashes(self.s.hmac_key):
+                        account = self.db.account_by_hash(digest)
+                        if account is not None and not account["disabled"]:
+                            return account["id"]
+        for ident in admin_identifiers(self.s.household_admins):
+            if ident.value.split("@", 1)[0].lower() == wanted or ident.value.lower() == wanted:
+                for digest in ident.hashes(self.s.hmac_key):
+                    account = self.db.account_by_hash(digest)
+                    if account is not None and not account["disabled"]:
+                        return account["id"]
+        return ""
+
+    def _may_receive_ping(self, account_id: str) -> bool:
+        row = self.db.account(account_id)
+        if row is None or row["disabled"]:
+            return False
+        if row["id_hash"] in self.admin_hashes:
+            return True
+        return self._in_household(account_id)
 
     def account_label(self, account_id: str) -> str:
         """A short name for a panic: the e-mail's local part, or the stored hint."""

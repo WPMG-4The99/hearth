@@ -167,6 +167,7 @@ for the full list. The ones that matter:
 | `CHAT_DEFAULTS` | `{"enable_thinking": false}` | merged into chat requests for fields the app did not set |
 | `SIGNUP_OPEN` | `1` | anyone may sign in; `0` = members only (a private relay). *Runtime setting* — see below |
 | `ALLOWED_IDENTIFIERS` | empty | comma-separated numbers / addresses of the **members**: no spend limit |
+| `HEARTH_PING_TOKEN` | empty (off) | shared secret for `POST /v1/ping`; not an account key and not `CLOUD_ADMIN_TOKEN` |
 | `REVIEW_ADDRESSES`, `REVIEW_CODE` | empty (off) | an app store reviewer's sign-in: for these e-mail addresses no code is sent and the six-digit `REVIEW_CODE` signs in — see *For App Store review* below |
 | `ALLOWANCE_CNY` | 10 | yuan per non-member account **for its lifetime**, at the list prices below; 0 = no limit. *Runtime setting* |
 | `INVITE_BONUS_CNY` | 5 | added to **both** pools, the inviter's and the newcomer's, per new person who signs up with the code, paid once the newcomer uses the relay (at least `INVITE_SETTLE_MIN_SPENT_UY` micro-yuan or a registered Hub device, and not from the inviter's own network address). *Runtime setting* |
