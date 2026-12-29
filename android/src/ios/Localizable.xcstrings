@@ -1,6 +1,48 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "I heard it" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Gehört" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "I heard it" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Lo oí" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "J'ai entendu" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "聞こえた" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "들었습니다" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Слышу" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "听到了" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "聽到了" } }
+      }
+    },
+    "Ping" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Ruf" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Ping" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Aviso" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Appel" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "呼び出し" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "호출" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Вызов" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "呼叫" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "呼叫" } }
+      }
+    },
+    "Someone is trying to reach you." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Jemand versucht, dich zu erreichen." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Someone is trying to reach you." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Alguien está intentando localizarte." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Quelqu'un essaie de vous joindre." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "だれかがあなたを呼んでいます。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "누군가 당신을 찾고 있습니다." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Кто-то пытается до вас достучаться." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "有人在找你。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "有人在找你。" } }
+      }
+    },
     "" : {
 
     },

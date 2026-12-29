@@ -493,6 +493,10 @@ Accounts linked by `HOUSEHOLDS` share one log: a check-in, a panic or an alert, 
 
 Jessica, or any other reader that must not control a phone, uses a feed key. The operator issues it from `POST /v1/admin/household-feed` and revokes it with `POST /v1/admin/household-feed/{id}/revoke`. The token is shown once, starts with `nmf_`, and is stored only as a hash. It cannot open the hub, chat or `/v1/me`. `HOUSEHOLD_FEED_KINDS` limits which kinds that read returns. Details are in [hub.md](hub.md#a-household-panic).
 
+## Audible ping
+
+`HEARTH_PING_TOKEN` lets an outside assistant ring one household member. `POST /v1/ping` takes `Authorization: Bearer` that token, or `X-Hearth-Ping-Token`. A missing or wrong token is `401`. An unset token is `503 ping_disabled`. The body needs `message`. Optional fields are `title`, `priority` (`normal`, `high` or `urgent`) and `target`. An empty target is the first `HOUSEHOLD_ADMINS` address that already has an account. A named target is an e-mail, an account id, or the part of the address before `@`, and must be a household member or a household admin. The relay stores the ping, then sends `ping_alert` on `/v1/hub` to every connected device of that account, including a browser tab. `GET /v1/pings` with the account key lists that person's pings. `POST /v1/pings/{id}/ack` marks one heard. A device that reconnects hears any ping still unacked. The ping token cannot open `/v1/admin/*`, `/v1/me` or the hub. Details of the frames are in [hub.md](hub.md#an-audible-ping).
+
 ## Protocol
 
 The app's calls, all JSON:
@@ -518,6 +522,9 @@ GET  /v1/me/events          Bearer  ?limit=50                 → {events: [{ts,
 GET  /v1/household/events   Bearer  ?limit=50                 → {events: [{id, ts, kind, account_id, who, text}]}; 403 not_linked
 POST /v1/household/events   Bearer  {kind: "check-in", text?} → {event}; 400 bad_kind, 403 not_linked, 429 too_many
 GET  /v1/household/feed     Bearer nmf_… ?limit=50           → the same shape, only the kinds HOUSEHOLD_FEED_KINDS still allows; 401 bad_key, 403 household_gone
+POST /v1/ping               Bearer HEARTH_PING_TOKEN {message, title?, priority?, target?} → {ping, saved, delivered}; 401 bad_token, 503 ping_disabled
+GET  /v1/pings              Bearer  ?limit=50&unacked=      → {pings: [{id, ts, title, message, priority, acked, acked_at}]}
+POST /v1/pings/{id}/ack     Bearer                          → {ping}; 404 no_ping
 POST /v1/auth/sign-out      Bearer                            → 204
 POST /v1/auth/sign-out-all  Bearer  {all?}                    → {signed_out}
 POST /v1/auth/delete        Bearer                            → 204

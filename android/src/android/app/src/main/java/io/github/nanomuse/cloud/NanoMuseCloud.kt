@@ -358,6 +358,18 @@ object NanoMuseCloud {
         return call(context, "GET", "/v1/household/events", null, key).optJSONArray("events") ?: JSONArray()
     }
 
+    /** Unacked audible pings for this account. A reconnect reads these so a missed ping still rings. */
+    fun unackedPingsBlocking(context: Context): JSONArray {
+        val key = apiKey(context) ?: throw CloudException("signed_out", "sign in")
+        return callBlocking(context, "GET", "/v1/pings?unacked=true", null, key).optJSONArray("pings") ?: JSONArray()
+    }
+
+    /** Marks one ping acknowledged. Other devices of the account hear `ping_ack`. */
+    fun ackPingBlocking(context: Context, pingId: String): JSONObject {
+        val key = apiKey(context) ?: throw CloudException("signed_out", "sign in")
+        return callBlocking(context, "POST", "/v1/pings/$pingId/ack", JSONObject(), key)
+    }
+
     /** A check-in in the household log. Panic and alert go through the hub. */
     suspend fun householdCheckIn(context: Context): JSONObject {
         val key = apiKey(context) ?: throw CloudException("signed_out", "sign in")

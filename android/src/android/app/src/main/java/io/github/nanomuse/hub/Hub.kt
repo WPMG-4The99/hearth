@@ -102,10 +102,19 @@ object Hub {
             hello = { hello(app) },
             onCall = { call -> HubActions.handle(app, call) },
             onDevices = { list -> _devices.value = list },
-            onState = { on, detail -> _connected.value = on; _detail.value = detail },
+            onState = { on, detail ->
+                _connected.value = on
+                _detail.value = detail
+                if (on) io.github.nanomuse.ping.PingAlert.catchUp(app)
+            },
             onProfile = { frame -> io.github.nanomuse.cloud.ProfileSync.onFrame(app, frame) },
             onSync = { frame -> io.github.nanomuse.sync.ConversationSync.onFrame(app, frame) },
             onWorking = { frame -> io.github.nanomuse.sync.ConversationSync.onWorkingFrame(app, frame) },
+            onPingAlert = { frame -> io.github.nanomuse.ping.PingAlert.show(app, frame) },
+            onPingAck = { frame ->
+                io.github.nanomuse.ping.PingAlert.heardAck(frame.optString("id"))
+                androidx.core.app.NotificationManagerCompat.from(app).cancel(0x4850)
+            },
         )
         client = c
         c.start()

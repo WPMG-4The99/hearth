@@ -125,6 +125,10 @@ docker compose up -d    # Caddy fetches the TLS certificate
 
 不能去控制手机的读取方（例如 Jessica）用 feed key。运营者用 `POST /v1/admin/household-feed` 签发，用 `POST /v1/admin/household-feed/{id}/revoke` 作废。token 只出现一次，以 `nmf_` 开头，库里只存哈希。它打不开 hub、对话或 `/v1/me`。`HOUSEHOLD_FEED_KINDS` 限制这次读取返回哪些种类。细节在 [hub.md](hub.md#a-household-panic)。
 
+## 响亮的呼叫 {#audible-ping}
+
+`HEARTH_PING_TOKEN` 让外面的助手呼叫家里的一个人。`POST /v1/ping` 接受 `Authorization: Bearer` 这把 token，或 `X-Hearth-Ping-Token`。没带或带错是 `401`。没设这把 token 是 `503 ping_disabled`。正文必须有 `message`。可选的是 `title`、`priority`（`normal`、`high` 或 `urgent`）和 `target`。不写目标时，发给 `HOUSEHOLD_ADMINS` 里第一个已经有账号的地址。点名的目标可以是邮箱、账号 id，或 `@` 前面的那一段，并且必须是家庭成员或家庭管理员。中继先记下这条呼叫，再向该账号每一台已连接的设备发出 `ping_alert`，浏览器标签页也算。用账号的 key `GET /v1/pings` 列出这个人的呼叫。`POST /v1/pings/{id}/ack` 把一条标成已听到。设备重新连上时，还没确认的呼叫会再送一次。这把 ping token 打不开 `/v1/admin/*`、`/v1/me` 或 hub。帧的细节在 [hub.md](hub.md#an-audible-ping)。
+
 ## 协议 {#protocol}
 
 App 的调用，全部是 JSON：
@@ -150,6 +154,9 @@ GET  /v1/me/events          Bearer  ?limit=50                 → {events: [{ts,
 GET  /v1/household/events   Bearer  ?limit=50                 → {events: [{id, ts, kind, account_id, who, text}]}; 403 not_linked
 POST /v1/household/events   Bearer  {kind: "check-in", text?} → {event}; 400 bad_kind, 403 not_linked, 429 too_many
 GET  /v1/household/feed     Bearer nmf_… ?limit=50           → 同一形状，只返回 HOUSEHOLD_FEED_KINDS 仍允许的种类；401 bad_key, 403 household_gone
+POST /v1/ping               Bearer HEARTH_PING_TOKEN {message, title?, priority?, target?} → {ping, saved, delivered}; 401 bad_token, 503 ping_disabled
+GET  /v1/pings              Bearer  ?limit=50&unacked=      → {pings: [{id, ts, title, message, priority, acked, acked_at}]}
+POST /v1/pings/{id}/ack     Bearer                          → {ping}; 404 no_ping
 POST /v1/auth/sign-out      Bearer                            → 204
 POST /v1/auth/sign-out-all  Bearer  {all?}                    → {signed_out}
 POST /v1/auth/delete        Bearer                            → 204

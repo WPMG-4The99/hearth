@@ -250,6 +250,15 @@
             android:turnScreenOn="true"
             android:theme="@style/Theme.Minis" />
 
+        <!-- nanoMuse: full-screen audible ping. Not a launcher entry. -->
+        <activity
+            android:name="io.github.nanomuse.ping.PingAlertActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:theme="@style/Theme.Minis" />
+
         <!-- T-android-dynamic-app-icon: launcher-icon aliases. Exactly
              ONE of these three is enabled at any time; AppIconRepository
              flips the enabled state in response to a Settings → App Icon

@@ -73,6 +73,21 @@ async function connected(h) {
   return s
 }
 
+test('a ping_alert frame reaches the listener; ping_ack does too', async () => {
+  const h = harness()
+  const heard = []
+  const acked = []
+  h.client.onPingAlert((ping) => heard.push(ping))
+  h.client.onPingAck((id) => acked.push(id))
+  const s = await connected(h)
+  s.push({ type: 'ping_alert', id: 'p1', title: 'Gunner', message: 'come here', priority: 'urgent', ts: 1 })
+  s.push({ type: 'ping_ack', id: 'p1' })
+  assert.equal(heard.length, 1)
+  assert.equal(heard[0].message, 'come here')
+  assert.deepEqual(acked, ['p1'])
+  h.client.stop()
+})
+
 test('hello carries the key; welcome brings the device list', async () => {
   const h = harness()
   const s = await connected(h)

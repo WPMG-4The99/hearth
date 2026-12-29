@@ -1149,6 +1149,11 @@
     <string name="nm_todos_delete">삭제</string>
     <string name="nm_menu_todos">할 일</string>
     <string name="nm_panic_saved">저장했습니다. 상대가 다음에 앱을 열면 볼 수 있습니다.</string>
+    <string name="nm_ping_title">호출</string>
+    <string name="nm_ping_body">누군가 당신을 찾고 있습니다.</string>
+    <string name="nm_ping_dismiss">들었습니다</string>
+    <string name="nm_ping_channel">호출</string>
+    <string name="nm_ping_channel_sub">이 집 밖에서 온 큰 호출</string>
     <string name="nm_household_title">집안</string>
     <string name="nm_household_check_in">안부를 남기기</string>
     <string name="nm_household_empty">아직 없습니다.</string>

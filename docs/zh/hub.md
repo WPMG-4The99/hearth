@@ -68,6 +68,8 @@ hub 上传递两类请求：
 → hello    {device:{id,name,kind,os,version,actions[]}}     kind: phone | computer | web
 ← welcome  {device_id, devices:[…], server:{version,frame_limit,time}}
 ← devices  {devices:[{id,name,kind,os,version,actions[],online,last_seen,controllable,ip}]}
+← ping_alert {id, title, message, priority, ts}   发给这个账号的响亮呼叫
+← ping_ack   {id}                                 这条呼叫已在另一台设备上确认
 
 → call     {id, to, action, args}
 ← call     {id, from:{id,name,kind}, action, args}          (delivered to the target)
@@ -95,6 +97,10 @@ hub 上传递两类请求：
 同一份 profile 还带着**哪台设备连接了什么**（0.1.34）：一个 `connectors` 列表，每一项有连接器的 id 和标签、有地址的话还有地址、登录方式（`oauth`、`key` 或 `open`）、设备的名字和 id、是否启用，以及时间。一台设备只写自己持有的那些项；中继保留其他设备的项，列表上限 64 项，并拒绝任何带有 token、secret、key、authorization 或 password 字段的项；凭据绝不离开登录它的那台设备。其他设备在连接器目录下把这些项列为「已在 \<device\> 上连接，在这里登录即可在这台设备上使用」，照常的本地登录就是对应的操作。
 
 0.1.36 起，**对话**也会跟着走，但走的是另一条路：它们的文本经 REST（`/v1/sync/*`，[cloud.md](cloud.md#conversation-sync)）进入中继的同步存储，hub 只负责捎个信。中继接受了一次推送之后，或者一次删除之后，账号的每一条*其他*套接字都会收到 `sync {what:"conversations", cursor, from}`（`cursor` 是变更后账号的计数器，`from` 是做出变更的设备 id），然后从自己的游标开始拉取新内容。在 `from` 里看到自己 id 的设备忽略这一帧。0.1.38 起（中继 0.20），hub 还带着**谁在回答**：一台设备在某个同步对话里开始或结束一轮时，会 POST `/v1/sync/working`，其他套接字收到 `working {cid, from, device_name, working, at}`；各个 App 在最后一条消息下面显示「kwai 正在处理…」，直到 `working: false` 到来、回复本身到达，或者过了十分钟。中继只在内存里保留这些。默认只同步主要聊天；旁聊只在打开了「同时同步旁聊」的设备之间来往。其他什么都不同步：key、服务商和设置留在输入它们的地方，文件和图片留在生成它们的设备上。各个 App 怎么用它，见 [every-device.md](every-device.md#the-same-conversations-everywhere)。
+
+## 响亮的呼叫 {#an-audible-ping}
+
+用 `HEARTH_PING_TOKEN` 调用 `POST /v1/ping`，会为某个账号记下一条呼叫；若该账号有 hub 连接，就向它每一台已连接的设备发出 `ping_alert {id, title, message, priority, ts}`，浏览器标签页也算。手机播放闹钟声，并给出带关闭按钮的全屏页。网页控制台播放一段提示音，并显示同一页。确认这条呼叫用账号的 key 调用 `POST /v1/pings/{id}/ack`；该账号的其他设备随后收到 `ping_ack {id}` 并停下。`welcome` 之后，中继会把还没确认的呼叫再送一次，所以重连不会漏掉。这把 ping token 不是账号的 key。HTTP 调用在 [cloud.md](cloud.md#audible-ping)。
 
 ## 家庭里的紧急提醒 {#a-household-panic}
 

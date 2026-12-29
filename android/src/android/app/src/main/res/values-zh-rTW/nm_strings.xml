@@ -1119,6 +1119,11 @@
     <string name="nm_todos_delete">刪除</string>
     <string name="nm_menu_todos">待辦</string>
     <string name="nm_panic_saved">已記下。對方下次打開應用就能看到。</string>
+    <string name="nm_ping_title">呼叫</string>
+    <string name="nm_ping_body">有人在找你。</string>
+    <string name="nm_ping_dismiss">聽到了</string>
+    <string name="nm_ping_channel">呼叫</string>
+    <string name="nm_ping_channel_sub">從外面傳來的響亮呼叫</string>
     <string name="nm_household_title">家庭紀錄</string>
     <string name="nm_household_check_in">報平安</string>
     <string name="nm_household_empty">還沒有紀錄。</string>

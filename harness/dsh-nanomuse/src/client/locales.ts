@@ -1451,6 +1451,7 @@ export const en = {
   rfNewChat: 'New chat',
   rfSignIn: 'Sign in',
   rfSettings: 'Open Settings → nanoMuse Cloud',
+  pingHear: 'I heard it',
 }
 
 export const zh: typeof en = {
@@ -2883,6 +2884,7 @@ export const zh: typeof en = {
   rfNewChat: '新聊天',
   rfSignIn: '登录',
   rfSettings: '打开「设置 → nanoMuse Cloud」',
+  pingHear: '听到了',
 }
 
 export type Words = keyof typeof en

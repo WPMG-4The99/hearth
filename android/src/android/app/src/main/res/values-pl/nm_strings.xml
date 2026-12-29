@@ -1161,6 +1161,11 @@
     <string name="nm_todos_delete">Usuń</string>
     <string name="nm_menu_todos">Zadania</string>
     <string name="nm_panic_saved">Zapisane. Druga osoba zobaczy to przy następnym otwarciu aplikacji.</string>
+    <string name="nm_ping_title">Sygnał</string>
+    <string name="nm_ping_body">Ktoś próbuje się z tobą połączyć.</string>
+    <string name="nm_ping_dismiss">Słyszę</string>
+    <string name="nm_ping_channel">Sygnał</string>
+    <string name="nm_ping_channel_sub">Głośny sygnał spoza tego domu</string>
     <string name="nm_household_title">Dom</string>
     <string name="nm_household_check_in">Daję znać</string>
     <string name="nm_household_empty">Jeszcze nic.</string>

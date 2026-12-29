@@ -1153,6 +1153,11 @@
     <string name="nm_todos_delete">Burahin</string>
     <string name="nm_menu_todos">Mga gawain</string>
     <string name="nm_panic_saved">Nai-save. Makikita ito ng isa kapag binuksan ulit ang app.</string>
+    <string name="nm_ping_title">Tawag</string>
+    <string name="nm_ping_body">May tumatawag sa iyo.</string>
+    <string name="nm_ping_dismiss">Narinig ko</string>
+    <string name="nm_ping_channel">Tawag</string>
+    <string name="nm_ping_channel_sub">Malakas na tawag mula sa labas ng tahanang ito</string>
     <string name="nm_household_title">Bahay</string>
     <string name="nm_household_check_in">Ayos ako</string>
     <string name="nm_household_empty">Wala pa.</string>

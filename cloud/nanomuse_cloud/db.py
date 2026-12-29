@@ -310,6 +310,17 @@ CREATE TABLE IF NOT EXISTS shared_tasks (
     ts            INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS shared_tasks_creator ON shared_tasks(creator_id, ts);
+-- Audible pings for one account. Unacked rows are replayed when a device reconnects.
+CREATE TABLE IF NOT EXISTS pings (
+    id            TEXT PRIMARY KEY,
+    account_id    TEXT NOT NULL,
+    title         TEXT NOT NULL DEFAULT '',
+    message       TEXT NOT NULL,
+    priority      TEXT NOT NULL DEFAULT 'high',
+    ts            INTEGER NOT NULL,
+    acked_at      INTEGER
+);
+CREATE INDEX IF NOT EXISTS pings_account_ts ON pings(account_id, ts);
 """
 
 # How long a deleted account's key hashes are remembered. Long enough for every device of the
@@ -2163,6 +2174,48 @@ class Database:
         args.append(task_id)
         with self.tx() as c:
             c.execute(f"UPDATE shared_tasks SET {', '.join(sets)} WHERE id=?", args)
+
+    def insert_ping(self, account_id: str, title: str, message: str, priority: str, ts: int | None = None) -> str:
+        ping_id = uuid.uuid4().hex
+        with self.tx() as c:
+            c.execute(
+                "INSERT INTO pings(id, account_id, title, message, priority, ts) VALUES (?,?,?,?,?,?)",
+                (ping_id, account_id, title, message, priority, int(ts if ts is not None else now())),
+            )
+        return ping_id
+
+    def ping(self, ping_id: str) -> sqlite3.Row | None:
+        with self._lock:
+            return self._conn.execute("SELECT * FROM pings WHERE id=?", (ping_id,)).fetchone()
+
+    def pings_for(self, account_id: str, limit: int, unacked_only: bool = False) -> list[sqlite3.Row]:
+        cap = max(1, min(int(limit), 100))
+        sql = "SELECT * FROM pings WHERE account_id=?"
+        args: list[Any] = [account_id]
+        if unacked_only:
+            sql += " AND acked_at IS NULL"
+        sql += " ORDER BY ts DESC, rowid DESC LIMIT ?"
+        args.append(cap)
+        with self._lock:
+            return list(self._conn.execute(sql, args).fetchall())
+
+    def unacked_pings(self, account_id: str, limit: int = 20) -> list[sqlite3.Row]:
+        return self.pings_for(account_id, limit, unacked_only=True)
+
+    def ack_ping(self, ping_id: str, account_id: str, ts: int | None = None) -> sqlite3.Row | None:
+        when = int(ts if ts is not None else now())
+        with self.tx() as c:
+            row = c.execute("SELECT * FROM pings WHERE id=? AND account_id=?", (ping_id, account_id)).fetchone()
+            if row is None:
+                return None
+            if row["acked_at"] is None:
+                c.execute("UPDATE pings SET acked_at=? WHERE id=?", (when, ping_id))
+            return c.execute("SELECT * FROM pings WHERE id=?", (ping_id,)).fetchone()
+
+    def count_pings_since(self, since: int) -> int:
+        with self._lock:
+            row = self._conn.execute("SELECT COUNT(*) AS n FROM pings WHERE ts>=?", (int(since),)).fetchone()
+        return int(row["n"] if row else 0)
 
     def save_probe(self, probe: Probe) -> None:
         with self.tx() as c:

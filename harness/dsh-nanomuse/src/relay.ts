@@ -433,6 +433,26 @@ export class Relay {
     return (await res.json()) as Record<string, unknown>
   }
 
+  /** Unacked audible pings (`GET /v1/pings?unacked=true`). An older relay answers 404. */
+  async unackedPings(apiKey: string, signal?: AbortSignal): Promise<Record<string, unknown>[]> {
+    const res = await this.fetchImpl(`${this.origin}/v1/pings?unacked=true`, { headers: this.auth(apiKey), signal: signal ?? null })
+    if (res.status === 404) return []
+    if (!res.ok) await fail(res)
+    const body = (await res.json()) as { pings?: Record<string, unknown>[] }
+    return Array.isArray(body.pings) ? body.pings : []
+  }
+
+  /** Acknowledge one ping (`POST /v1/pings/{id}/ack`). */
+  async ackPing(apiKey: string, pingId: string, signal?: AbortSignal): Promise<void> {
+    const res = await this.fetchImpl(`${this.origin}/v1/pings/${encodeURIComponent(pingId)}/ack`, {
+      method: 'POST',
+      headers: { ...this.auth(apiKey), 'Content-Type': 'application/json' },
+      body: '{}',
+      signal: signal ?? null,
+    })
+    if (!res.ok) await fail(res)
+  }
+
   /** Retire every key of the account, this device's too (`POST /v1/auth/sign-out-all`). */
   async signOutAll(apiKey: string, signal?: AbortSignal): Promise<void> {
     const res = await this.fetchImpl(`${this.origin}/v1/auth/sign-out-all`, { method: 'POST', headers: { ...this.auth(apiKey), 'content-type': 'application/json' }, body: JSON.stringify({ all: true }), signal: signal ?? null })

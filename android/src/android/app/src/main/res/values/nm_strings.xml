@@ -1132,6 +1132,11 @@
     <string name="nm_todos_delete">Delete</string>
     <string name="nm_menu_todos">To-dos</string>
     <string name="nm_panic_saved">Saved. They will see it when they next open the app.</string>
+    <string name="nm_ping_title">Ping</string>
+    <string name="nm_ping_body">Someone is trying to reach you.</string>
+    <string name="nm_ping_dismiss">I heard it</string>
+    <string name="nm_ping_channel">Ping</string>
+    <string name="nm_ping_channel_sub">A loud ping from outside this household</string>
     <string name="nm_household_title">Household</string>
     <string name="nm_household_check_in">Check in</string>
     <string name="nm_household_empty">Nothing here yet.</string>

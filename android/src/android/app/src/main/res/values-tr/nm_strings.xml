@@ -1153,6 +1153,11 @@
     <string name="nm_todos_delete">Sil</string>
     <string name="nm_menu_todos">Yapılacaklar</string>
     <string name="nm_panic_saved">Kaydedildi. Diğer kişi uygulamayı bir sonraki açışında görür.</string>
+    <string name="nm_ping_title">Çağrı</string>
+    <string name="nm_ping_body">Biri sana ulaşmaya çalışıyor.</string>
+    <string name="nm_ping_dismiss">Duydum</string>
+    <string name="nm_ping_channel">Çağrı</string>
+    <string name="nm_ping_channel_sub">Bu evin dışından gelen yüksek bir çağrı</string>
     <string name="nm_household_title">Ev</string>
     <string name="nm_household_check_in">İyiyim</string>
     <string name="nm_household_empty">Henüz bir şey yok.</string>

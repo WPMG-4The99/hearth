@@ -1154,6 +1154,11 @@
     <string name="nm_todos_delete">Apagar</string>
     <string name="nm_menu_todos">Tarefas</string>
     <string name="nm_panic_saved">Guardado. A outra pessoa vê quando abrir o aplicativo de novo.</string>
+    <string name="nm_ping_title">Chamado</string>
+    <string name="nm_ping_body">Alguém está tentando falar com você.</string>
+    <string name="nm_ping_dismiss">Ouvi</string>
+    <string name="nm_ping_channel">Chamado</string>
+    <string name="nm_ping_channel_sub">Um chamado alto de fora desta casa</string>
     <string name="nm_household_title">Casa</string>
     <string name="nm_household_check_in">Dizer que estou bem</string>
     <string name="nm_household_empty">Nada ainda.</string>

@@ -1153,6 +1153,11 @@
     <string name="nm_todos_delete">Löschen</string>
     <string name="nm_menu_todos">Aufgaben</string>
     <string name="nm_panic_saved">Gespeichert. Die andere Person sieht es, wenn sie die App das nächste Mal öffnet.</string>
+    <string name="nm_ping_title">Ruf</string>
+    <string name="nm_ping_body">Jemand versucht, dich zu erreichen.</string>
+    <string name="nm_ping_dismiss">Gehört</string>
+    <string name="nm_ping_channel">Ruf</string>
+    <string name="nm_ping_channel_sub">Ein lauter Ruf von außerhalb dieses Haushalts</string>
     <string name="nm_household_title">Haushalt</string>
     <string name="nm_household_check_in">Ich bin da</string>
     <string name="nm_household_empty">Noch nichts.</string>

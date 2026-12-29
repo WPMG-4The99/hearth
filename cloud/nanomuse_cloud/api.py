@@ -38,6 +38,9 @@
     WS   /v1/hub                                                → the devices of one account meet (hub.py)
     GET  /v1/devices                                            → remembered devices with presence
     DELETE /v1/devices/{id}                                     → forget an offline device
+    POST /v1/ping               Bearer HEARTH_PING_TOKEN {message, title?, priority?, target?} → {ping, saved, delivered}; 401 bad_token, 503 ping_disabled
+    GET  /v1/pings              Bearer  ?limit=50&unacked=      → {pings: [{id, ts, title, message, priority, acked, acked_at}]}
+    POST /v1/pings/{id}/ack     Bearer                          → {ping}
     GET  /app/                                                  → the web console (static)
     GET  /app/admin/                                            → the operator's page (static; asks for the admin token)
     POST /v1/admin/grant      X-Admin-Token  {account_id | identifier, tokens}
@@ -1245,6 +1248,50 @@ def create_app(
     async def household_feed(limit: int = 50, authorization: str | None = Header(default=None)) -> dict:
         token = authorization[7:].strip() if authorization and authorization.lower().startswith("bearer ") else None
         return {"events": await asyncio.to_thread(cloud.read_feed, token, limit)}
+
+    # -- audible ping: an outside assistant rings one household member --------------------
+
+    def ping_token_from(authorization: str | None, header_token: str | None) -> str:
+        if authorization and authorization.lower().startswith("bearer "):
+            return authorization[7:].strip()
+        return (header_token or "").strip()
+
+    @app.post("/v1/ping")
+    async def send_ping(
+        request: Request,
+        authorization: str | None = Header(default=None),
+        x_hearth_ping_token: str | None = Header(default=None),
+    ) -> dict:
+        cloud.require_ping_token(ping_token_from(authorization, x_hearth_ping_token))
+        body = await _json(request)
+        ping = await asyncio.to_thread(
+            cloud.record_ping,
+            str(body.get("message") or ""),
+            str(body.get("title") or ""),
+            str(body.get("priority") or "high"),
+            str(body.get("target") or ""),
+        )
+        hub = getattr(app.state, "hub", None)
+        delivered = False
+        if hub is not None:
+            # The account id is not in the public ping view; look it up from the stored row.
+            row = cloud.db.ping(ping["id"])
+            if row is not None:
+                delivered = await hub.push_ping(row["account_id"], ping)
+        return {"ping": ping, "saved": True, "delivered": delivered}
+
+    @app.get("/v1/pings")
+    async def list_pings(limit: int = 50, unacked: bool = False, caller: Caller = Depends(caller_dep)) -> dict:
+        pings = await asyncio.to_thread(cloud.list_pings, caller.account_id, limit, unacked)
+        return {"pings": pings}
+
+    @app.post("/v1/pings/{ping_id}/ack")
+    async def ack_ping(ping_id: str, caller: Caller = Depends(caller_dep)) -> dict:
+        ping = await asyncio.to_thread(cloud.ack_ping, caller.account_id, ping_id)
+        hub = getattr(app.state, "hub", None)
+        if hub is not None:
+            await hub.push_ping_ack(caller.account_id, ping_id)
+        return {"ping": ping}
 
     @app.get("/v1/household/work")
     async def household_work(caller: Caller = Depends(caller_dep)) -> dict:

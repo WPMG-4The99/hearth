@@ -610,6 +610,9 @@ class Settings:
     # separated. Empty means the feed sees nothing. Read when the process starts.
     # `task` is a shared-board change (added, done, assigned). Never a private note.
     household_feed_kinds: str = field(default_factory=lambda: _env("HOUSEHOLD_FEED_KINDS", "check-in,panic,alert,task"))
+    # Shared secret for POST /v1/ping. Empty turns the route off (503). Not an
+    # account key and not CLOUD_ADMIN_TOKEN. Read when the process starts.
+    hearth_ping_token: str = field(default_factory=lambda: _env("HEARTH_PING_TOKEN"))
     signup_open: bool = field(default_factory=lambda: _env("SIGNUP_OPEN", "1") not in ("0", "false", "no"))
     # A sign-in for an app store's reviewer, who cannot receive our codes: for the
     # e-mail addresses in REVIEW_ADDRESSES (comma-separated) a code request sends nothing and
