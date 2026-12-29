@@ -1,18 +1,16 @@
 """HTTP: the sign-up endpoints the app calls, and the OpenAI-shaped proxy.
 
     GET  /healthz                                               → {ok, version, models, paused}
-    GET  /v1/config                                             → the public figures the apps print (allowance, bonus, links, code_ttl_s, password_min_len); a minute's cache
+    GET  /v1/config                                             → the public figures the apps print (allowance, bonus, links, code_ttl_s); a minute's cache
     POST /v1/auth/code        {identifier}                      → 204 (400 phone_region: a number the SMS sender cannot reach; a disabled account gets the same 204 and no code is sent; 429 domain_limited: a new address of a domain at its day's sign-up limit)
     POST /v1/auth/verify      {identifier, code, device, invite?} → {api_key, base_url, account, tokens, models}
-    POST /v1/auth/login       {identifier, password, device}    → the same, for accounts that set a password
-    POST /v1/auth/password    {password, current?}              → 204 (set / change; "" + current removes)
     GET  /v1/me                                                 → account, tokens, spend (¥ spent / pool / left), invite, contribute, usage by kind, models, recent, nudges
     GET  /v1/nudges                                             → when the apps may ask for a star (0.18; public, cached an hour; the operator's policy over the defaults)
     GET  /v1/me/invite                                          → the invite code and link, who came with it, what they brought
     GET  /v1/estimate         ?images=5&clips=4                 → what that would cost next to what is left (nothing charged)
     GET  /v1/me/sessions                                        → live sign-ins (device, via, when; the current one marked)
     DELETE /v1/me/sessions/{prefix}                             → 204 (sign one device out)
-    GET  /v1/me/events                                          → the account's own timeline (sign-ins, password changes…)
+    GET  /v1/me/events                                          → the account's own timeline (sign-ins, refusals…)
     POST /v1/me/contribute {on}                                 → Data controls: "help improve nanoMuse's AI models" — keep the text of my chat turns (the default for new accounts is IMPROVE_DEFAULT)
     DELETE /v1/me/samples                                       → delete every turn kept from me
     GET  /v1/sync/state                                         → 0.19: {enabled, cursor, counts, limits, working[]} — conversation sync between the account's devices
@@ -40,6 +38,9 @@
     WS   /v1/hub                                                → the devices of one account meet (hub.py)
     GET  /v1/devices                                            → remembered devices with presence
     DELETE /v1/devices/{id}                                     → forget an offline device
+    POST /v1/ping               Bearer HEARTH_PING_TOKEN {message, title?, priority?, target?} → {ping, saved, delivered}; 401 bad_token, 503 ping_disabled
+    GET  /v1/pings              Bearer  ?limit=50&unacked=      → {pings: [{id, ts, title, message, priority, acked, acked_at}]}
+    POST /v1/pings/{id}/ack     Bearer                          → {ping}
     GET  /app/                                                  → the web console (static)
     GET  /app/admin/                                            → the operator's page (static; asks for the admin token)
     POST /v1/admin/grant      X-Admin-Token  {account_id | identifier, tokens}
@@ -458,39 +459,6 @@ def create_app(
         key, caller, created = await asyncio.to_thread(cloud.verify_code, ident, code, device, invite)
         me = cloud.me(caller, client_place(request))
         return {"api_key": key, "created": created, **me}
-
-    @app.post("/v1/auth/login")
-    async def auth_login(request: Request) -> dict:
-        """The password way in: no message to wait for, for people who set one."""
-        body = await _json(request)
-        try:
-            ident = parse(str(body.get("identifier", "")))
-        except BadIdentifier as e:
-            raise CloudError(400, "bad_identifier", "Enter a mainland phone number or an e-mail address") from e
-        password = str(body.get("password", ""))
-        if not password:
-            raise CloudError(400, "password_required", "Enter the password")
-        device = str(body.get("device", ""))[:80]
-        key, caller = await asyncio.to_thread(cloud.login_password, ident, password, device, client_ip(request))
-        me = cloud.me(caller, client_place(request))
-        return {"api_key": key, "created": False, **me}
-
-    @app.post("/v1/auth/password", status_code=204)
-    async def auth_password(request: Request, caller: Caller = Depends(caller_dep)) -> Response:
-        """Set or change the password (`current` when one exists, unless this
-        key came from a code sign-in just now); {"password": ""} with `current`
-        removes it."""
-        body = await _json(request)
-        password = str(body.get("password", ""))
-        current = body.get("current")
-        current = str(current) if current is not None else None
-        if password == "":
-            if not current:
-                raise CloudError(400, "password_required", "Enter the current password to remove it")
-            await asyncio.to_thread(cloud.clear_password, caller, current)
-        else:
-            await asyncio.to_thread(cloud.set_password, caller, password, current)
-        return Response(status_code=204)
 
     @app.get("/v1/nudges")
     async def public_nudges() -> Response:
@@ -1280,6 +1248,83 @@ def create_app(
     async def household_feed(limit: int = 50, authorization: str | None = Header(default=None)) -> dict:
         token = authorization[7:].strip() if authorization and authorization.lower().startswith("bearer ") else None
         return {"events": await asyncio.to_thread(cloud.read_feed, token, limit)}
+
+    # -- audible ping: an outside assistant rings one household member --------------------
+
+    def ping_token_from(authorization: str | None, header_token: str | None) -> str:
+        if authorization and authorization.lower().startswith("bearer "):
+            return authorization[7:].strip()
+        return (header_token or "").strip()
+
+    @app.post("/v1/ping")
+    async def send_ping(
+        request: Request,
+        authorization: str | None = Header(default=None),
+        x_hearth_ping_token: str | None = Header(default=None),
+    ) -> dict:
+        cloud.require_ping_token(ping_token_from(authorization, x_hearth_ping_token))
+        body = await _json(request)
+        ping = await asyncio.to_thread(
+            cloud.record_ping,
+            str(body.get("message") or ""),
+            str(body.get("title") or ""),
+            str(body.get("priority") or "high"),
+            str(body.get("target") or ""),
+        )
+        hub = getattr(app.state, "hub", None)
+        delivered = False
+        if hub is not None:
+            # The account id is not in the public ping view; look it up from the stored row.
+            row = cloud.db.ping(ping["id"])
+            if row is not None:
+                delivered = await hub.push_ping(row["account_id"], ping)
+        return {"ping": ping, "saved": True, "delivered": delivered}
+
+    @app.get("/v1/pings")
+    async def list_pings(limit: int = 50, unacked: bool = False, caller: Caller = Depends(caller_dep)) -> dict:
+        pings = await asyncio.to_thread(cloud.list_pings, caller.account_id, limit, unacked)
+        return {"pings": pings}
+
+    @app.post("/v1/pings/{ping_id}/ack")
+    async def ack_ping(ping_id: str, caller: Caller = Depends(caller_dep)) -> dict:
+        ping = await asyncio.to_thread(cloud.ack_ping, caller.account_id, ping_id)
+        hub = getattr(app.state, "hub", None)
+        if hub is not None:
+            await hub.push_ping_ack(caller.account_id, ping_id)
+        return {"ping": ping}
+
+    @app.get("/v1/household/work")
+    async def household_work(caller: Caller = Depends(caller_dep)) -> dict:
+        return await asyncio.to_thread(cloud.household_work, caller.account_id)
+
+    @app.get("/v1/household/private/{owner_id}")
+    async def household_private(owner_id: str, caller: Caller = Depends(caller_dep)) -> dict:
+        return await asyncio.to_thread(cloud.private_space, caller.account_id, owner_id)
+
+    @app.put("/v1/household/private/{owner_id}/notes")
+    async def household_private_notes(owner_id: str, request: Request, caller: Caller = Depends(caller_dep)) -> dict:
+        body = await _json(request)
+        return await asyncio.to_thread(cloud.set_private_notes, caller.account_id, owner_id, body)
+
+    @app.post("/v1/household/private/{owner_id}/tasks")
+    async def household_private_add(owner_id: str, request: Request, caller: Caller = Depends(caller_dep)) -> dict:
+        body = await _json(request)
+        return await asyncio.to_thread(cloud.add_private_task, caller.account_id, owner_id, body)
+
+    @app.post("/v1/household/private/{owner_id}/tasks/{task_id}")
+    async def household_private_update(owner_id: str, task_id: str, request: Request, caller: Caller = Depends(caller_dep)) -> dict:
+        body = await _json(request)
+        return await asyncio.to_thread(cloud.update_private_task, caller.account_id, owner_id, task_id, body)
+
+    @app.post("/v1/household/board")
+    async def household_board_add(request: Request, caller: Caller = Depends(caller_dep)) -> dict:
+        body = await _json(request)
+        return await asyncio.to_thread(cloud.add_shared_task, caller.account_id, body)
+
+    @app.post("/v1/household/board/{task_id}")
+    async def household_board_update(task_id: str, request: Request, caller: Caller = Depends(caller_dep)) -> dict:
+        body = await _json(request)
+        return await asyncio.to_thread(cloud.update_shared_task, caller.account_id, task_id, body)
 
     # -- admin ------------------------------------------------------------------------------------
 

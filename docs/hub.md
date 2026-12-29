@@ -158,6 +158,8 @@ the key in `hello` instead).
 → hello    {device:{id,name,kind,os,version,actions[]}}     kind: phone | computer | web
 ← welcome  {device_id, devices:[…], server:{version,frame_limit,time}}
 ← devices  {devices:[{id,name,kind,os,version,actions[],online,last_seen,controllable,ip}]}
+← ping_alert {id, title, message, priority, ts}   an audible ping for this account
+← ping_ack   {id}                                 that ping was acknowledged on another device
 
 → call     {id, to, action, args}
 ← call     {id, from:{id,name,kind}, action, args}          (delivered to the target)
@@ -259,6 +261,10 @@ keys, providers and settings stay where they were entered, and files and images
 stay on the device that made them. How the apps use it is in
 [every-device.md](every-device.md#the-same-conversations-everywhere).
 
+## An audible ping
+
+`POST /v1/ping` with `HEARTH_PING_TOKEN` stores a ping for one account and, if that account has a hub socket open, sends `ping_alert {id, title, message, priority, ts}` to every connected device of it, a browser tab included. The phone plays an alarm sound and shows a full-screen page with a dismiss control. The web console plays a tone and shows the same page. Acknowledging the ping is `POST /v1/pings/{id}/ack` with the account key; the other devices of that account then hear `ping_ack {id}` and stop. After `welcome`, the relay sends any ping that is still unacked, so a reconnect does not miss it. The ping token is not an account key. [cloud.md](cloud.md#audible-ping) has the HTTP calls.
+
 ## A household panic
 
 `HOUSEHOLDS` in the relay's environment links two or more accounts. The operator sets it. An account cannot link itself.
@@ -269,7 +275,7 @@ A device sends `call` with `to` set to `household` and `action` set to `panic` o
 
 The phone shows the alert without Remote control turned on. There is no push. A live alert still needs the receiver's hub socket to be open. The log does not: `GET /v1/household/events` with the account key returns the recent rows from the caller and from every account that shares a household with them, and `POST /v1/household/events` with `{"kind": "check-in"}` writes a check-in. Panic and alert are not accepted on that POST. Nothing from one household is returned to another.
 
-A feed key reads the same log and cannot do anything else. The operator issues it with `POST /v1/admin/household-feed` (`X-Admin-Token`, `{"label", "member", "kinds"?}`) and the token comes back once, prefix `nmf_`. `member` is one address in the household the key is bound to. `GET /v1/household/feed` with that token returns the rows. `HOUSEHOLD_FEED_KINDS` (comma separated, default `check-in,panic,alert`) is the ceiling: a kind left out of it is hidden even if the key was issued with it. `POST /v1/admin/household-feed/{id}/revoke` retires the key and does not touch any account. Adding or removing an address in `HOUSEHOLDS` changes that household's id, and the old feed key stops until a new one is issued. Both settings are read when the relay process starts.
+A feed key reads the same log and cannot do anything else. The operator issues it with `POST /v1/admin/household-feed` (`X-Admin-Token`, `{"label", "member", "kinds"?}`) and the token comes back once, prefix `nmf_`. `member` is one address in the household the key is bound to. `GET /v1/household/feed` with that token returns the rows. `HOUSEHOLD_FEED_KINDS` (comma separated, default `check-in,panic,alert,task`) is the ceiling: a kind left out of it is hidden even if the key was issued with it. `task` is a shared-board change. Private notes are never a log row. `POST /v1/admin/household-feed/{id}/revoke` retires the key and does not touch any account. Adding or removing an address in `HOUSEHOLDS` changes that household's id, and the old feed key stops until a new one is issued. Both settings are read when the relay process starts.
 
 ## The code
 

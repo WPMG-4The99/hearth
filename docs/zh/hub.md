@@ -68,6 +68,8 @@ hub 上传递两类请求：
 → hello    {device:{id,name,kind,os,version,actions[]}}     kind: phone | computer | web
 ← welcome  {device_id, devices:[…], server:{version,frame_limit,time}}
 ← devices  {devices:[{id,name,kind,os,version,actions[],online,last_seen,controllable,ip}]}
+← ping_alert {id, title, message, priority, ts}   发给这个账号的响亮呼叫
+← ping_ack   {id}                                 这条呼叫已在另一台设备上确认
 
 → call     {id, to, action, args}
 ← call     {id, from:{id,name,kind}, action, args}          (delivered to the target)
@@ -96,6 +98,10 @@ hub 上传递两类请求：
 
 0.1.36 起，**对话**也会跟着走，但走的是另一条路：它们的文本经 REST（`/v1/sync/*`，[cloud.md](cloud.md#conversation-sync)）进入中继的同步存储，hub 只负责捎个信。中继接受了一次推送之后，或者一次删除之后，账号的每一条*其他*套接字都会收到 `sync {what:"conversations", cursor, from}`（`cursor` 是变更后账号的计数器，`from` 是做出变更的设备 id），然后从自己的游标开始拉取新内容。在 `from` 里看到自己 id 的设备忽略这一帧。0.1.38 起（中继 0.20），hub 还带着**谁在回答**：一台设备在某个同步对话里开始或结束一轮时，会 POST `/v1/sync/working`，其他套接字收到 `working {cid, from, device_name, working, at}`；各个 App 在最后一条消息下面显示「kwai 正在处理…」，直到 `working: false` 到来、回复本身到达，或者过了十分钟。中继只在内存里保留这些。默认只同步主要聊天；旁聊只在打开了「同时同步旁聊」的设备之间来往。其他什么都不同步：key、服务商和设置留在输入它们的地方，文件和图片留在生成它们的设备上。各个 App 怎么用它，见 [every-device.md](every-device.md#the-same-conversations-everywhere)。
 
+## 响亮的呼叫 {#an-audible-ping}
+
+用 `HEARTH_PING_TOKEN` 调用 `POST /v1/ping`，会为某个账号记下一条呼叫；若该账号有 hub 连接，就向它每一台已连接的设备发出 `ping_alert {id, title, message, priority, ts}`，浏览器标签页也算。手机播放闹钟声，并给出带关闭按钮的全屏页。网页控制台播放一段提示音，并显示同一页。确认这条呼叫用账号的 key 调用 `POST /v1/pings/{id}/ack`；该账号的其他设备随后收到 `ping_ack {id}` 并停下。`welcome` 之后，中继会把还没确认的呼叫再送一次，所以重连不会漏掉。这把 ping token 不是账号的 key。HTTP 调用在 [cloud.md](cloud.md#audible-ping)。
+
 ## 家庭里的紧急提醒 {#a-household-panic}
 
 中继环境变量 `HOUSEHOLDS` 把两个或更多账号连在一起。由运营者设置。账号自己不能建立这种联系。
@@ -106,7 +112,7 @@ hub 上传递两类请求：
 
 手机显示这个提醒时，不需要打开「远程控制」。还没有推送。当场弹出的提醒仍然要接收方的 hub 连接还在。记录本身不需要：用账号的 key `GET /v1/household/events` 取回调用方自己的记录，以及每一个和调用方同在一个家庭里的账号的记录，`POST /v1/household/events` 且 `{"kind": "check-in"}` 写一条报平安。这个 POST 不接受 panic 和 alert。一个家庭的记录不会给另一个家庭。
 
-另有一把只能读这份记录的 feed key，别的事做不了。运营者用 `POST /v1/admin/household-feed`（`X-Admin-Token`，`{"label", "member", "kinds"?}`）签发，token 只在这一次回答里出现，前缀是 `nmf_`。`member` 是这把 key 所绑定的那个家庭里的一个邮箱。拿这把 token `GET /v1/household/feed` 读记录。`HOUSEHOLD_FEED_KINDS`（逗号分隔，默认 `check-in,panic,alert`）是上限：设进去的种类即使签发给了 key，不在这份上限里也不会返回。`POST /v1/admin/household-feed/{id}/revoke` 作废这把 key，不动任何账号。在 `HOUSEHOLDS` 里增删地址会改变这个家庭的 id，旧的 feed key 要重新签发才能再用。这两项设置都在中继进程启动时读取。
+另有一把只能读这份记录的 feed key，别的事做不了。运营者用 `POST /v1/admin/household-feed`（`X-Admin-Token`，`{"label", "member", "kinds"?}`）签发，token 只在这一次回答里出现，前缀是 `nmf_`。`member` 是这把 key 所绑定的那个家庭里的一个邮箱。拿这把 token `GET /v1/household/feed` 读记录。`HOUSEHOLD_FEED_KINDS`（逗号分隔，默认 `check-in,panic,alert,task`）是上限：设进去的种类即使签发给了 key，不在这份上限里也不会返回。`task` 是共享任务的变化。私人备注不会成为一条记录。`POST /v1/admin/household-feed/{id}/revoke` 作废这把 key，不动任何账号。在 `HOUSEHOLDS` 里增删地址会改变这个家庭的 id，旧的 feed key 要重新签发才能再用。这两项设置都在中继进程启动时读取。
 
 ## 代码 {#the-code}
 

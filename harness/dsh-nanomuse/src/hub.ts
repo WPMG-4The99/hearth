@@ -22,6 +22,15 @@ export interface HubDevice {
   actions: string[]
 }
 
+/** An audible ping for this account. */
+export interface HubPingAlert {
+  id: string
+  title: string
+  message: string
+  priority: string
+  ts: number
+}
+
 /** The hub's `working` frame (contract C9): a device started or finished a turn on a synced conversation. */
 export interface HubWorking {
   cid: string
@@ -140,6 +149,8 @@ export class HubClient {
     profile: new Set<(rev: number, device: string) => void>(),
     sync: new Set<(cursor: number, device: string) => void>(),
     working: new Set<(frame: HubWorking) => void>(),
+    pingAlert: new Set<(frame: HubPingAlert) => void>(),
+    pingAck: new Set<(id: string) => void>(),
     unauthorized: new Set<Listener>(),
   }
   private seq = 0
@@ -213,6 +224,18 @@ export class HubClient {
   onWorking(listener: (frame: HubWorking) => void): () => void {
     this.listeners.working.add(listener)
     return () => this.listeners.working.delete(listener)
+  }
+
+  /** An audible ping arrived for this account. */
+  onPingAlert(listener: (frame: HubPingAlert) => void): () => void {
+    this.listeners.pingAlert.add(listener)
+    return () => this.listeners.pingAlert.delete(listener)
+  }
+
+  /** That ping was acknowledged on another device. */
+  onPingAck(listener: (id: string) => void): () => void {
+    this.listeners.pingAck.add(listener)
+    return () => this.listeners.pingAck.delete(listener)
   }
 
   /** The relay refused the key (close 4001): the owner should forget the account. */
@@ -398,6 +421,20 @@ export class HubClient {
         for (const listener of this.listeners.working) listener(working)
         return
       }
+      case 'ping_alert': {
+        const ping: HubPingAlert = {
+          id: String(frame.id ?? ''),
+          title: String(frame.title ?? ''),
+          message: String(frame.message ?? ''),
+          priority: String(frame.priority ?? 'high'),
+          ts: Number(frame.ts ?? 0),
+        }
+        for (const listener of this.listeners.pingAlert) listener(ping)
+        return
+      }
+      case 'ping_ack':
+        for (const listener of this.listeners.pingAck) listener(String(frame.id ?? ''))
+        return
       case 'pong':
         return
       case 'event': {
